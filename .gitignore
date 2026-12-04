@@ -1,3 +1,5 @@
-wildcards/
+# Ignore everything inside wildcards, but keep the folder itself
+/wildcards/*
+!/wildcards/
 __pycache__/
 *.pyc

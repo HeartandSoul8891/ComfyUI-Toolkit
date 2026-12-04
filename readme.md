@@ -11,7 +11,7 @@ This set of tools consits of various tiny helper nodes:
 
 ## custom clip text encoder
 
-This custom node will load wildcards from the wildcards folder in the rood of the project. It contains a optional field to set a seperate wildcards location. The "resolved_text" exit point can be connected to a text preview node or further down to a prompt enricher node.
+This custom node will load wildcards from the wildcards folder in the root of the project. It contains a optional field to set a seperate wildcards location. The "resolved_text" exit point can be connected to a text preview node or further down to a prompt enricher node.
 
 ## custom latent node
 
