@@ -9,6 +9,31 @@ This set of tools consits of various tiny helper nodes:
 - res multistep node
 - text preview
 
+## How to install
+
+* Navigate to `ComfyUI/custom_nodes` in your terminal (cmd).
+* Clone the repository under the `custom_nodes` directory using the following command:
+  ```
+  git clone https://github.com/HeartandSoul8891/ComfyUI-Toolkit comfyui-toolkit
+  cd comfyui-toolkit
+  ```
+* Install dependencies in your Python environment.
+    * For Windows Portable, run the following command inside `ComfyUI\custom_nodes\comfyui-toolkit`:
+        ```
+        ..\..\..\python_embeded\python.exe -m pip install -r requirements.txt
+        ```
+    * If using venv or conda, activate your Python environment first, then run:
+        ```
+        pip install -r requirements.txt
+        ```
+  * For the Janus Pro models
+        Make a new folder "Janus Pro" 'under ComfyUI/models'
+        
+        Clone the entire repo:
+            1B model:       git clone https://huggingface.co/deepseek-ai/Janus-Pro-1B
+            7B model:       git clone https://huggingface.co/deepseek-ai/Janus-Pro-7B
+
+
 ## custom clip text encoder
 
 This custom node will load wildcards from the wildcards folder in the root of the project. It contains a optional field to set a seperate wildcards location. The "resolved_text" exit point can be connected to a text preview node or further down to a prompt enricher node.
