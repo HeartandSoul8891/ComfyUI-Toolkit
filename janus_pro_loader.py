@@ -5,7 +5,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import glob
-from PIL import Image
+import folder_paths  # type: ignore[import-not-found]from PIL import Image
+import PIL.Image
 import torchvision.transforms.functional as TF
 from transformers import AutoTokenizer, LlamaConfig, LlamaForCausalLM
 
@@ -19,8 +20,8 @@ def _expand2square(pil, bg):
     w, h = pil.size
     if w == h: return pil
     if w > h:
-        out = Image.new(pil.mode, (w, w), bg); out.paste(pil, (0, (w - h) // 2)); return out
-    out = Image.new(pil.mode, (h, h), bg); out.paste(pil, ((h - w) // 2, 0)); return out
+        out = PIL.Image.new(pil.mode, (w, w), bg); out.paste(pil, (0, (w - h) // 2)); return out
+    out = PIL.Image.new(pil.mode, (h, h), bg); out.paste(pil, ((h - w) // 2, 0)); return out
 
 def preprocess_image(pil, size=384, min_size=14, mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5), bg=(127, 127, 127)):
     pil = pil.convert("RGB")
@@ -34,7 +35,7 @@ def preprocess_image(pil, size=384, min_size=14, mean=(0.5, 0.5, 0.5), std=(0.5,
 
 def tensor_to_pil(t):
     a = (t.clamp(0, 1) * 255).round().to(torch.uint8).cpu().numpy()
-    return Image.fromarray(a)
+    return PIL.Image.fromarray(a)
 
 class _Attn(nn.Module):
     def __init__(self, dim, heads):
@@ -285,17 +286,37 @@ def _weight_files(path):
         return [(p, "bin") for p in bins]
     raise FileNotFoundError(f"No .safetensors/.bin weights in {path}. Contents: {os.listdir(path)}")
 
+def _remap(sd):
+    out = {}
+    P = "vision_model.vision_tower."
+    for k, v in sd.items():
+        if k.startswith(P):
+            k = k[len(P):]
+            k = k.replace(".mlp.fc1.", ".mlp.0.").replace(".mlp.fc2.", ".mlp.2.")
+            k = "vision_model." + k
+        out[k] = v
+    return out
+
+
 def _load_model(repo, local_path, precision):
     device = _device(); dtype = _dtype(precision)
     key = (repo, local_path, precision, device)
     if key in _CACHE:
         return _CACHE[key]
+
     path = _resolve_path(repo, local_path)
     with open(os.path.join(path, "config.json"), "r", encoding="utf-8") as f:
         cfg = json.load(f)
-    tokenizer = AutoTokenizer.from_pretrained(path)
+
+    tokenizer = AutoTokenizer.from_pretrained(path, use_fast=True, trust_remote_code=True)
+    print("[JanusPro] tokenizer:", type(tokenizer).__name__, "fast:", tokenizer.is_fast)
+
     model = JanusProModel(cfg)
     from safetensors.torch import load_file
+
+    model_keys = set(model.state_dict().keys())
+    loaded, unexpected = set(), set()
+
     for fp, kind in _weight_files(path):
         if kind == "st":
             sd = load_file(fp)
@@ -303,49 +324,53 @@ def _load_model(repo, local_path, precision):
             sd = torch.load(fp, map_location="cpu", weights_only=True)
             if isinstance(sd, dict) and "state_dict" in sd:
                 sd = sd["state_dict"]
-        sd = {k.replace("vision_model.vision_tower.", "vision_model."): v for k, v in sd.items()}
-        model.load_state_dict(sd, strict=False)
+        sd = _remap(sd)
+        res = model.load_state_dict(sd, strict=False)
+        loaded |= (set(sd.keys()) & model_keys)
+        unexpected |= set(res.unexpected_keys)
         del sd
+
+    missing = model_keys - loaded
+    print(f"[JanusPro] tensors loaded {len(loaded)}/{len(model_keys)} | "
+          f"missing {len(missing)} | unexpected {len(unexpected)}")
+    if missing:
+        vis = [k for k in sorted(missing) if k.startswith("vision_model.")]
+        print(f"[JanusPro] !! RANDOM vision tensors: {len(vis)}", vis[:10])
+        print("[JanusPro] other missing (sample):", sorted(missing)[:10])
+
     model = model.to(dtype=dtype, device=device).eval()
     for p in model.parameters():
         p.requires_grad_(False)
-    bundle = {"model": model, "tokenizer": tokenizer, "cfg": cfg, "device": device, "dtype": dtype}
+
+    bundle = {"model": model, "tokenizer": tokenizer, "cfg": cfg,
+              "device": device, "dtype": dtype}
     _CACHE.clear(); _CACHE[key] = bundle
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     print(f"[JanusPro] loaded {repo} from {path}")
     return bundle
 
-    device = _device(); dtype = _dtype(precision)
-    key = (repo, local_path, precision, device)
-    if key in _CACHE: return _CACHE[key]
-    if local_path and os.path.isdir(local_path):
-        path = local_path
-    else:
-        from huggingface_hub import snapshot_download
-        path = snapshot_download(repo, allow_patterns=["*.json", "*.safetensors", "*.model", "*.txt"])
-    with open(os.path.join(path, "config.json"), "r", encoding="utf-8") as f:
-        cfg = json.load(f)
-    tokenizer = AutoTokenizer.from_pretrained(path)
-    model = JanusProModel(cfg)
-    from safetensors.torch import load_file
-    index = os.path.join(path, "model.safetensors.index.json")
-    if os.path.exists(index):
-        with open(index, "r", encoding="utf-8") as f:
-            files = sorted(set(json.load(f)["weight_map"].values()))
-    else:
-        files = ["model.safetensors"]
-    for fn in files:
-        sd = load_file(os.path.join(path, fn))
-        sd = {k.replace("vision_model.vision_tower.", "vision_model."): v for k, v in sd.items()}
-        model.load_state_dict(sd, strict=False)
-        del sd
-    model = model.to(dtype=dtype, device=device).eval()
-    for p in model.parameters(): p.requires_grad_(False)
-    bundle = {"model": model, "tokenizer": tokenizer, "cfg": cfg, "device": device, "dtype": dtype}
-    _CACHE.clear(); _CACHE[key] = bundle
-    if torch.cuda.is_available(): torch.cuda.empty_cache()
-    return bundle
+def _byte_decoder():
+    bs = list(range(ord("!"), ord("~") + 1)) + \
+         list(range(ord("¡"), ord("¬") + 1)) + \
+         list(range(ord("®"), ord("ÿ") + 1))
+    cs = bs[:]
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b); cs.append(256 + n); n += 1
+    return {chr(c): b for b, c in zip(bs, cs)}
+
+_BYTES = _byte_decoder()
+
+def _decode(tok, ids):
+    text = tok.decode(ids, skip_special_tokens=True)
+    if "Ġ" in text or "Ċ" in text:          # decoder didn't run -> do it manually
+        toks = tok.convert_ids_to_tokens(ids, skip_special_tokens=True)
+        raw = "".join(t for t in toks if t)
+        text = bytearray(_BYTES.get(c, 0) for c in raw).decode("utf-8", errors="replace")
+    return text
+
 
 SYS = ("You are a helpful language and vision assistant. "
        "You are able to understand the visual content that the user provides, "
@@ -363,7 +388,9 @@ def _ids(tokenizer):
         "pad": tokenizer.convert_tokens_to_ids("<｜▁pad▁｜>"),
     }
 
-def _sample(logits, temperature, top_p):
+def _sample(logits, temperature, top_p, recent=(), penalty=1.1):
+    for t in set(recent):
+        logits[0, t] /= penalty
     if temperature <= 0:
         return logits.argmax(-1)
     logits = logits / temperature
@@ -432,11 +459,13 @@ class JanusProUnderstandRevived:
                 out = m.language_model.model(inputs_embeds=cur, use_cache=True, past_key_values=past)
                 past = out.past_key_values
                 logits = m.language_model.lm_head(out.last_hidden_state[:, -1, :])
-                nxt = _sample(logits, temperature, top_p)
-                if int(nxt) == eos: break
+                nxt = _sample(logits, temperature, top_p, recent=gen[-64:])
+                if int(nxt) == eos: 
+                    break
                 gen.append(int(nxt))
                 cur = m.language_model.get_input_embeddings()(nxt.view(1, 1))
-            outs.append(tok.decode(gen, skip_special_tokens=True))
+
+            outs.append(_decode(tok, gen))
         return ("\n\n".join(outs),)
 
 class JanusProGenerateRevived:

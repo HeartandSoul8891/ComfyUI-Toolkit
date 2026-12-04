@@ -31,5 +31,6 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "JanusProGenerateRevived": "Janus Pro Generate (Toolkit)",
 }
 
-WEB_DIRECTORY = "./web" # makes ComfyUI use the JS scripts  
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+WEB_DIRECTORY = "./web"
+
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
