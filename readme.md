@@ -28,7 +28,7 @@ the regular batch size as know in other nodes.
 
 a custom_with and custom_height can still be defined.
 
-## janus pro
+## Janus Pro
 
 This is a fully rewritten implmentation of the older Janus-pro nodes (wich have been buggy since recent ComfyUI updates).
 
