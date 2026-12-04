@@ -1,0 +1,39 @@
+living room
+bedroom
+bathroom
+kitchen
+dining room
+home office
+laundry room
+guest room
+playroom
+nursery
+walk-in closet
+pantry
+mudroom
+foyer
+library
+study
+den
+sunroom
+game room
+home gym
+wine cellar
+media room
+craft room
+conservatory
+attic
+basement
+garage
+workshop
+greenhouse
+sauna
+guest bathroom
+powder room
+dressing room
+music room
+home theater
+pet room
+storage room
+wine tasting room
+art studio
