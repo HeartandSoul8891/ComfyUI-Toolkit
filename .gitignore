@@ -1,1 +1,3 @@
-/wildcards
+wildcards/
+__pychache__/
+*.pyc
