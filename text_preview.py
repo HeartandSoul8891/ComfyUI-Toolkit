@@ -9,6 +9,12 @@ class TextPreviewToolkit:
     OUTPUT_NODE = True
     CATEGORY = "Toolkit"
 
+    @classmethod
+    def IS_CHANGED(cls, **kwargs):
+        # NaN != NaN -> always re-run, so the preview refreshes even if
+        # the upstream node was served from cache.
+        return float("NaN")
+
     def run(self, text):
         if isinstance(text, (list, tuple)):
             text = "\n".join("" if t is None else str(t) for t in text)
