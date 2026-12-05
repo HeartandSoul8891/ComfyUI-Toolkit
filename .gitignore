@@ -3,3 +3,4 @@
 !/wildcards/
 __pycache__/
 *.pyc
+*.json

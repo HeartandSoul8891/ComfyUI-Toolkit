@@ -9,6 +9,8 @@ from .janus_pro_loader import (
     JanusProGenerateRevived,
 )
 
+from .lora_loader import ToolkitLoraLoader
+
 NODE_CLASS_MAPPINGS = {
     "LlamaPromptEnricher": LlamaPromptEnricher,
     "CustomEmptyLatentImage": CustomEmptyLatentImage,
@@ -18,6 +20,7 @@ NODE_CLASS_MAPPINGS = {
     "JanusProLoaderRevived": JanusProLoaderRevived,
     "JanusProUnderstandRevived": JanusProUnderstandRevived,
     "JanusProGenerateRevived": JanusProGenerateRevived,
+    "LoraLoader": ToolkitLoraLoader,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -29,6 +32,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "JanusProLoaderRevived": "Janus Pro Loader (Toolkit)",
     "JanusProUnderstandRevived": "Janus Pro Understand (Toolkit)",
     "JanusProGenerateRevived": "Janus Pro Generate (Toolkit)",
+    "LoraLoader": " LoRA Loader (Toolkit)",
 }
 
 WEB_DIRECTORY = "./web"
