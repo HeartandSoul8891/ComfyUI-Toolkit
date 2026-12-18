@@ -8,49 +8,48 @@ try:
 except ImportError:
     HAVE_DYNAMICPROMPTS = False
 
-_HERE = Path(__file__).resolve().parent
+_HERE = Path(__file__).resolve().parent          # note: __file__, not file
+
+SENTINEL = "⤵ insert wildcard…"                  # <-- add here, module level
+
 
 def _default_wildcard_dir():
     return _HERE / "wildcards"
 
+
 def _get_wildcard_list():
     wc_dir = _default_wildcard_dir()
     print(f"[ComfyUI-toolkit-Prompt+] Scanning for wildcards in: {wc_dir}")
-    
+
     if not wc_dir.exists():
         wc_dir.mkdir(parents=True, exist_ok=True)
-        return ["(No wildcards folder found - created empty folder)"]
-    
+        return [SENTINEL, "(No wildcards folder found - created empty folder)"]   # <-- 1
+
     all_files = list(wc_dir.rglob("*.txt"))
     print(f"[ComfyUI-toolkit-Prompt+] Found {len(all_files)} wildcard .txt files.")
-    
+
     if not all_files:
-        return ["(No .txt files found in folder)"]
-    
+        return [SENTINEL, "(No .txt files found in folder)"]                      # <-- 2
+
     categories = {}
     for f in all_files:
         rel_path = f.relative_to(wc_dir).with_suffix('')
         category = f.parent.name
-        if category not in categories:
-            categories[category] = []
-        categories[category].append((str(rel_path), f.stem))
-        
-    sorted_categories = sorted(categories.keys())
+        categories.setdefault(category, []).append((str(rel_path), f.stem))
+
     dropdown = []
-    
-    for cat in sorted_categories:
+    for cat in sorted(categories.keys()):
         dropdown.append(f"--- {cat} ---")
         items = categories[cat]
-        
+
         def sort_key(item):
             name = item[1].upper()
             if name.startswith("SDXL"): return (0, item[0])
             if name.startswith("SD1.5") or name.startswith("SD.15"): return (1, item[0])
             if name.startswith("MOSS"): return (2, item[0])
             return (3, item[0])
-            
+
         items.sort(key=sort_key)
-        
         for rel_path, stem in items:
             upper_stem = stem.upper()
             if upper_stem.startswith("SDXL"): tag = "[SDXL] "
@@ -58,8 +57,9 @@ def _get_wildcard_list():
             elif upper_stem.startswith("MOSS"): tag = "[MOSS] "
             else: tag = ""
             dropdown.append(f"{tag}{rel_path}")
-            
-    return dropdown if dropdown else ["(No wildcards found)"]
+
+    return [SENTINEL] + dropdown                                                # <-- 3
+
 
 WILDCARD_OPTIONS = _get_wildcard_list()
 
@@ -104,7 +104,7 @@ class CLIPTextEncodePrompt:
                     "control_after_generate": True,
                 }),
                 "insert_wildcard": (WILDCARD_OPTIONS, {
-                    "default": WILDCARD_OPTIONS[0] if WILDCARD_OPTIONS else "(No wildcards found)",
+                    "default": WILDCARD_OPTIONS[0],         # always the sentinel
                     "tooltip": "Select to visually append to the text box above."
                 }),
             },
